@@ -10,7 +10,7 @@ public class Scanner {
     private static final int COLOR_TOLERANCE = 25;
 
     private final Robot robot;
-    private Rectangle rectangle;
+    private final Rectangle rectangle;
     private int redRow = 0;
     private int greenRow = 0;
 
@@ -25,40 +25,51 @@ public class Scanner {
                 && Math.abs(a.getBlue() - b.getBlue()) <= Scanner.COLOR_TOLERANCE;
     }
 
+    /** Returns the x of the first pixel in row y close to the color, or -1. */
+    private int getFirstX(BufferedImage image, int y, Color color) {
+        for (int x = 0; x < image.getWidth(); x++) {
+            if (isColorClose(new Color(image.getRGB(x, y)), color)) {
+                return x;
+            }
+        }
+        return -1;
+    }
+
     public int ScanDistance() {
         BufferedImage progress = robot.createScreenCapture(rectangle);
 
-        int y = redRow;
+        // Red: bottom to top
         int myRedPoint = -1;
-        int myGreenPoint = -1;
-        int redSize = 2;
-        label30:
-        for (; y < progress.getHeight(); y++) {
-            for (int x = 0; x < progress.getWidth(); x++) {
-                Color tmpColor = new Color(progress.getRGB(x, y));
-                if (isColorClose(tmpColor, RED_ARROW_COLOR) && myRedPoint == -1) {
-                    myRedPoint = x;
-                    redRow = y;
-                    y = greenRow == 0 ? y : greenRow;
-                    for (int xr = x + 1; xr < progress.getWidth(); xr++) {
-                        if (!isColorClose(new Color(progress.getRGB(xr, redRow)), RED_ARROW_COLOR)) {
-                            redSize = xr - x;
-                            break;
-                        }
-                    }
-                }
-                if (isColorClose(tmpColor, GREEN_ARROW_COLOR) && myGreenPoint == -1) {
-                    myGreenPoint = x;
-                    greenRow = y;
-                }
-                if (myRedPoint != -1 && myGreenPoint != -1) {
-                    break label30;
-                }
+        for (int y = redRow == 0 ? progress.getHeight() - 1 : redRow; y >= 0; y--) {
+            myRedPoint = getFirstX(progress, y, RED_ARROW_COLOR);
+            if (myRedPoint != -1) {
+                redRow = y;
+                break;
             }
         }
+
+        // Green: top to bottom
+        int myGreenPoint = -1;
+        for (int y = greenRow; y < progress.getHeight(); y++) {
+            myGreenPoint = getFirstX(progress, y, GREEN_ARROW_COLOR);
+            if (myGreenPoint != -1) {
+                greenRow = y;
+                break;
+            }
+        }
+
         if (myRedPoint == -1 || myGreenPoint == -1) {
             System.err.println("Red or green point not found");
             return -1;
+        }
+
+        // Width of the red run
+        int redSize = 2;
+        for (int x = myRedPoint + 1; x < progress.getWidth(); x++) {
+            if (!isColorClose(new Color(progress.getRGB(x, redRow)), RED_ARROW_COLOR)) {
+                redSize = x - myRedPoint;
+                break;
+            }
         }
         return (myRedPoint - myGreenPoint) / redSize;
     }
